@@ -1,0 +1,11 @@
+{
+  "rules": {
+    "sortir": {
+      "logs": {
+        ".read": true,
+        ".write": false,
+        ".indexOn": ["ts"]
+      }
+    }
+  }
+}

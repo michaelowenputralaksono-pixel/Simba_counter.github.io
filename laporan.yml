@@ -1,0 +1,38 @@
+name: Laporan Excel per Shift
+
+on:
+  schedule:
+    # UTC -> 00:10, 08:10, 16:10 UTC = 07:10, 15:10, 23:10 WIB (10 menit setelah pergantian shift)
+    - cron: "10 0,8,16 * * *"
+  workflow_dispatch:          # tombol "Run workflow" manual
+    inputs:
+      date:
+        description: "Tanggal mulai shift (YYYY-MM-DD). Kosongkan = shift terakhir yang selesai"
+        required: false
+      shift:
+        description: "Nomor shift (1, 2, atau 3)"
+        required: false
+
+permissions:
+  contents: write
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests openpyxl
+      - name: Buat laporan Excel
+        env:
+          INPUT_DATE: ${{ github.event.inputs.date }}
+          INPUT_SHIFT: ${{ github.event.inputs.shift }}
+        run: python scripts/export_shift_ci.py
+      - name: Simpan ke repository
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add reports
+          git diff --cached --quiet || (git commit -m "Laporan shift otomatis" && git push)
