@@ -48,6 +48,16 @@
   a.btn{display:inline-block;background:var(--teal);color:#fff;text-decoration:none;padding:6px 14px;border-radius:6px;font-size:13px}
   a.btn:hover{background:var(--teal-dark)}
   section{margin-top:14px}
+  .hint{margin:0 0 12px;font-size:13px;color:var(--muted)}
+  .dl{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+  .dl .or{font-size:13px;color:var(--muted)}
+  .dl input,.dl select{padding:8px 10px;border:1px solid #cbd5d1;border-radius:6px;font-size:14px;font-family:inherit;background:#fff}
+  .btn2{background:#fff;color:var(--teal);border:1px solid var(--teal);padding:9px 16px;border-radius:6px;font-size:14px;cursor:pointer;font-family:inherit}
+  .btn2:hover{background:var(--teal-light)}
+  .btn2.primary{background:var(--teal);color:#fff}
+  .btn2.primary:hover{background:var(--teal-dark)}
+  .btn2:disabled{opacity:.6;cursor:wait}
+  .status{margin-top:10px;font-size:13px;min-height:18px}
   .tablewrap{overflow-x:auto}
   .foot{margin-top:18px;font-size:12px;color:#94a3b8;text-align:center}
   @media(max-width:760px){.kpis{grid-template-columns:repeat(2,1fr)}.grid{grid-template-columns:1fr}.clock{text-align:left}}
@@ -89,7 +99,24 @@
   </div>
 
   <section class="card">
-    <h2>Laporan Excel per Shift</h2>
+    <h2>Unduh Excel Kapan Saja</h2>
+    <p class="hint">Tidak perlu menunggu shift selesai. Tombol hijau mengunduh data shift yang sedang berjalan sampai detik ini.</p>
+    <div class="dl">
+      <button class="btn2 primary" id="btnNow">Download Excel Shift Berjalan</button>
+      <span class="or">atau pilih shift lain:</span>
+      <input type="date" id="pickDate">
+      <select id="pickShift">
+        <option value="1">Shift 1 (07:00 - 15:00)</option>
+        <option value="2">Shift 2 (15:00 - 23:00)</option>
+        <option value="3">Shift 3 (23:00 - 07:00)</option>
+      </select>
+      <button class="btn2" id="btnPick">Download</button>
+    </div>
+    <div class="status" id="dlStatus"></div>
+  </section>
+
+  <section class="card">
+    <h2>Laporan Excel per Shift (otomatis)</h2>
     <div class="tablewrap">
       <table>
         <thead><tr><th>Tanggal</th><th>Shift</th><th>Jam</th><th>Jumlah</th><th>Unduh</th></tr></thead>
@@ -166,26 +193,7 @@ function ago(sec){
 }
 
 function drawChart(hourly, curIdx){
-  const W=640,H=280,L=44,R=14,T=14,B=44;
-  const max = Math.max(5, ...hourly.map(h=>h.count));
-  const step = Math.pow(10, Math.floor(Math.log10(max)));
-  const top = Math.ceil(max/step)*step;
-  const iw=W-L-R, ih=H-T-B, bw=iw/hourly.length;
-  let s='';
-  for(let i=0;i<=4;i++){
-    const v=top*i/4, y=T+ih-ih*i/4;
-    s+=`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="#e2e8f0"/>`+
-       `<text x="${L-8}" y="${y+4}" font-size="11" text-anchor="end" fill="#64748b">${Math.round(v)}</text>`;
-  }
-  hourly.forEach((h,i)=>{
-    const bh = ih*h.count/top, x=L+i*bw+bw*0.18, w=bw*0.64, y=T+ih-bh;
-    const color = i===curIdx ? '#f59e0b' : '#0f766e';
-    s+=`<rect x="${x}" y="${y}" width="${w}" height="${bh}" rx="3" fill="${color}"/>`;
-    if(h.count>0) s+=`<text x="${x+w/2}" y="${y-5}" font-size="12" text-anchor="middle" fill="#334155">${h.count}</text>`;
-    s+=`<text x="${x+w/2}" y="${H-24}" font-size="11" text-anchor="middle" fill="#64748b">${h.label}</text>`;
-  });
-  s+=`<text x="${L}" y="${H-6}" font-size="10" fill="#94a3b8">Batang kuning = jam berjalan</text>`;
-  $('chart').innerHTML = s;
+  $('chart').innerHTML = barInner(hourly, curIdx, 640, 280, 14, 'Batang kuning = jam berjalan');
 }
 
 function render(){
@@ -235,6 +243,288 @@ async function loadReports(){
   }
 }
 
+// ---------- grafik SVG (dipakai dashboard & gambar di Excel) ----------
+function niceTop(max){ const step = Math.pow(10, Math.floor(Math.log10(max))); return Math.ceil(max/step)*step; }
+
+function barInner(hourly, curIdx, W, H, T, note){
+  const L=44,R=14,B=44;
+  const top = niceTop(Math.max(5, ...hourly.map(h=>h.count)));
+  const iw=W-L-R, ih=H-T-B, bw=iw/hourly.length;
+  let s='';
+  for(let i=0;i<=4;i++){
+    const v=top*i/4, y=T+ih-ih*i/4;
+    s+=`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="#e2e8f0"/>`+
+       `<text x="${L-8}" y="${y+4}" font-size="11" text-anchor="end" fill="#64748b">${Math.round(v)}</text>`;
+  }
+  hourly.forEach((h,i)=>{
+    const bh = ih*h.count/top, x=L+i*bw+bw*0.18, w=bw*0.64, y=T+ih-bh;
+    const color = i===curIdx ? '#f59e0b' : '#0f766e';
+    s+=`<rect x="${x}" y="${y}" width="${w}" height="${bh}" rx="3" fill="${color}"/>`;
+    if(h.count>0) s+=`<text x="${x+w/2}" y="${y-5}" font-size="12" text-anchor="middle" fill="#334155">${h.count}</text>`;
+    s+=`<text x="${x+w/2}" y="${H-24}" font-size="11" text-anchor="middle" fill="#64748b">${h.label}</text>`;
+  });
+  if (note) s+=`<text x="${L}" y="${H-6}" font-size="10" fill="#94a3b8">${note}</text>`;
+  return s;
+}
+
+function lineInner(pts, W, H, T, cats){
+  const L=48,R=20,B=44;
+  const top = niceTop(Math.max(5, ...pts.map(p=>p.value)));
+  const iw=W-L-R, ih=H-T-B, bw=iw/cats;
+  let s='';
+  for(let i=0;i<=4;i++){
+    const v=top*i/4, y=T+ih-ih*i/4;
+    s+=`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="#e2e8f0"/>`+
+       `<text x="${L-8}" y="${y+4}" font-size="11" text-anchor="end" fill="#64748b">${Math.round(v)}</text>`;
+  }
+  const xy = pts.map((p,i)=>[L+i*bw+bw/2, T+ih-ih*p.value/top]);
+  if (xy.length > 1) s+=`<polyline fill="none" stroke="#f59e0b" stroke-width="3" points="${xy.map(a=>a.join(',')).join(' ')}"/>`;
+  pts.forEach((p,i)=>{
+    s+=`<circle cx="${xy[i][0]}" cy="${xy[i][1]}" r="5" fill="#f59e0b"/>`+
+       `<text x="${xy[i][0]}" y="${xy[i][1]-10}" font-size="11" text-anchor="middle" fill="#334155">${p.value}</text>`;
+  });
+  for (let i=0;i<cats;i++) s+=`<text x="${L+i*bw+bw/2}" y="${H-24}" font-size="11" text-anchor="middle" fill="#64748b">${pts[i] ? pts[i].label : ''}</text>`;
+  return s;
+}
+
+function svgWrap(inner, W, H, title){
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="Arial, sans-serif">`+
+         `<rect width="${W}" height="${H}" fill="#ffffff"/>`+
+         `<text x="${W/2}" y="24" font-size="15" font-weight="bold" text-anchor="middle" fill="#134e4a">${title}</text>${inner}</svg>`;
+}
+
+function svgToPng(svg, W, H, scale){
+  return new Promise((res, rej) => {
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas'); c.width = W*scale; c.height = H*scale;
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0,0,c.width,c.height);
+      g.drawImage(img, 0, 0, c.width, c.height);
+      res(c.toDataURL('image/png'));
+    };
+    img.onerror = () => rej(new Error('Gagal membuat gambar grafik'));
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  });
+}
+
+// ---------- Excel dibuat di browser (kapan saja, tanpa menunggu shift selesai) ----------
+let exceljsPromise = null;
+function loadExcelJS(){
+  if (window.ExcelJS) return Promise.resolve();
+  if (!exceljsPromise) exceljsPromise = new Promise((res, rej) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';
+    s.onload = res;
+    s.onerror = () => { exceljsPromise = null; rej(new Error('Gagal memuat pustaka Excel. Cek koneksi internet.')); };
+    document.head.appendChild(s);
+  });
+  return exceljsPromise;
+}
+
+const wibDate = sec => new Date(sec*1000 + 7*3600e3);     // UTC-field = jam dinding WIB (untuk sel tanggal Excel)
+
+async function exportExcel(w, timesSec){
+  await loadExcelJS();
+  const nowS = Date.now()/1000;
+  const partial = nowS < w.end;
+  const elapsedH = partial ? Math.min(8, Math.max((nowS - w.start)/3600, 0)) : 8;
+  const nHours = Math.min(8, Math.max(1, Math.ceil(elapsedH)));        // jam yang sudah/sedang berjalan
+  const nama = (CFG && CFG.namaBarang) || 'Barang';
+  const times = [...timesSec].sort((a,b)=>a-b);
+  const total = times.length;
+
+  const counts = Array(8).fill(0);
+  for (const t of times){ const i = Math.floor((t - w.start)/3600); if (i>=0 && i<8) counts[i]++; }
+  const labels = counts.map((_, h) => `${pad((w.startHour+h)%24)}:00 - ${pad((w.startHour+h+1)%24)}:00`);
+  const shortLbl = counts.map((_, h) => `${pad((w.startHour+h)%24)}:00`);
+  const cum = []; counts.reduce((a,c,i)=>(cum[i]=a+c),0);
+
+  const ARGB = h => 'FF' + h.replace('#','').toUpperCase();
+  const TEAL='#0f766e', TEAL_D='#134e4a', TEAL_L='#e6f4f1', AMBER='#f59e0b', SLATE='#475569';
+  const solid = c => ({type:'pattern', pattern:'solid', fgColor:{argb:ARGB(c)}});
+  const thin = {style:'thin', color:{argb:'FFD5DEDC'}};
+  const F = (o) => Object.assign({name:'Arial'}, o);
+
+  const wb = new ExcelJS.Workbook();
+  wb.creator = 'Dashboard Sortir';
+  const ws = wb.addWorksheet('Ringkasan', {
+    views:[{showGridLines:false}], properties:{tabColor:{argb:ARGB(TEAL)}},
+    pageSetup:{orientation:'landscape', fitToPage:true, fitToWidth:1, fitToHeight:0}});
+  const ds = wb.addWorksheet('Data', {
+    views:[{showGridLines:false, state:'frozen', ySplit:1}], properties:{tabColor:{argb:ARGB(AMBER)}}});
+
+  // ===== sheet Data =====
+  ds.columns = [{width:8},{width:24},{width:9}];
+  ds.getRow(1).values = ['No','Waktu Terdeteksi','Shift'];
+  ds.getRow(1).height = 24;
+  [1,2,3].forEach(c => { const x = ds.getRow(1).getCell(c);
+    x.font = F({bold:true, color:{argb:'FFFFFFFF'}}); x.fill = solid(TEAL);
+    x.alignment = {horizontal:'center', vertical:'middle'}; });
+  times.forEach((t, i) => {
+    const r = ds.getRow(i+2);
+    r.values = [i+1, wibDate(t), w.shift];
+    r.getCell(2).numFmt = 'dd/mm/yyyy hh:mm:ss';
+    for (let c=1;c<=3;c++){ const x = r.getCell(c);
+      x.font = F({size:10}); x.alignment = {horizontal:'center'}; x.border = {bottom:thin};
+      if ((i+1)%2===0) x.fill = solid('#f4faf8'); }
+  });
+  const last = Math.max(total+1, 2);
+  ds.autoFilter = `A1:C${last}`;
+
+  // ===== sheet Ringkasan =====
+  ws.getColumn(1).width = 2;
+  for (let c=2;c<=13;c++) ws.getColumn(c).width = 11.5;
+  ws.getColumn(14).width = 2;
+  ws.getColumn(15).hidden = true;
+
+  ws.mergeCells('B2:M2'); ws.mergeCells('B3:M3');
+  const p0 = wib(w.start*1000);
+  const sub = `Shift ${w.shift}   |   ${HARI[p0.dow]}, ${pad(p0.d)} ${BULAN[p0.mo]} ${p0.y}   |   ` +
+              `${pad(w.startHour)}:00 - ${pad((w.startHour+8)%24)}:00 WIB   |   ` +
+              (partial ? `Data sampai ${hms(Date.now()).slice(0,5)} WIB (shift belum selesai)` : 'Durasi 8 jam');
+  ws.getCell('B2').value = `LAPORAN HASIL SORTIR ${nama.toUpperCase()}`;
+  ws.getCell('B2').font = F({size:20, bold:true, color:{argb:'FFFFFFFF'}});
+  ws.getCell('B3').value = sub;
+  ws.getCell('B3').font = F({size:10, color:{argb:'FFB7E4DC'}});
+  for (const r of [2,3]) for (let c=2;c<=13;c++) ws.getRow(r).getCell(c).fill = solid(TEAL_D);
+  ws.getCell('B2').alignment = {horizontal:'left', vertical:'middle', indent:1};
+  ws.getCell('B3').alignment = {horizontal:'left', vertical:'middle', indent:1};
+  ws.getRow(2).height = 38; ws.getRow(3).height = 22; ws.getRow(4).height = 10;
+
+  const T0 = 11, first = 12, lastRow = 19, tot = 20;
+  const lastN = first + nHours - 1;
+  const rngAll = `$C$${first}:$C$${lastRow}`;
+  const rngSoFar = `$C$${first}:$C$${lastN}`;
+  const soFar = counts.slice(0, nHours);
+  const maxV = Math.max(...soFar), minV = Math.min(...soFar);
+  const rate = total / elapsedH;
+  const elapsedTxt = partial ? Math.max(elapsedH, 0.05).toFixed(2) : '8';
+
+  // ---- kartu KPI ----
+  const cards = [
+    ['B','D','TOTAL BARANG', {formula:`C${tot}`, result: total}, '#,##0', 'terhitung selama shift', TEAL],
+    ['E','G','RATA-RATA PER JAM', {formula:`C${tot}/${elapsedTxt}`, result: elapsedH>=0.05 ? rate : 0}, '#,##0.0', 'barang / jam', AMBER],
+    ['H','J','JAM TERSIBUK',
+      {formula:`INDEX($B$${first}:$B$${lastN},MATCH(MAX(${rngSoFar}),${rngSoFar},0))`, result: labels[soFar.indexOf(maxV)]},
+      '@', {formula:`MAX(${rngSoFar})&" barang"`, result: `${maxV} barang`}, '#0e7490'],
+    ['K','M','JAM TERSEPI',
+      {formula:`INDEX($B$${first}:$B$${lastN},MATCH(MIN(${rngSoFar}),${rngSoFar},0))`, result: labels[soFar.indexOf(minV)]},
+      '@', {formula:`MIN(${rngSoFar})&" barang"`, result: `${minV} barang`}, SLATE],
+  ];
+  const colIdx = L => L.charCodeAt(0) - 64;
+  for (const [c1, c2, label, val, fmt, note, acc] of cards){
+    for (const r of [5,6,7]) ws.mergeCells(`${c1}${r}:${c2}${r}`);
+    ws.getCell(`${c1}5`).value = label;
+    ws.getCell(`${c1}6`).value = val; ws.getCell(`${c1}6`).numFmt = fmt;
+    ws.getCell(`${c1}7`).value = note;
+    ws.getCell(`${c1}5`).font = F({size:9, bold:true, color:{argb:ARGB(SLATE)}});
+    ws.getCell(`${c1}6`).font = F({size:22, bold:true, color:{argb:ARGB(acc)}});
+    ws.getCell(`${c1}7`).font = F({size:9, color:{argb:'FF64748B'}});
+    for (const r of [5,6,7]){
+      ws.getCell(`${c1}${r}`).alignment = {horizontal:'center', vertical:'middle'};
+      for (let c=colIdx(c1); c<=colIdx(c2); c++){
+        const cell = ws.getRow(r).getCell(c); cell.fill = solid(TEAL_L);
+        if (r===5) cell.border = {top:{style:'thick', color:{argb:ARGB(acc)}}};
+      }
+    }
+  }
+  ws.getRow(5).height = 22; ws.getRow(6).height = 38; ws.getRow(7).height = 20; ws.getRow(8).height = 14;
+  ws.getCell('B9').value = 'Rincian Per Jam';
+  ws.getCell('B9').font = F({size:13, bold:true, color:{argb:ARGB(TEAL_D)}});
+  ws.getRow(9).height = 22; ws.getRow(10).height = 4;
+
+  // ---- tabel per jam ----
+  ['Jam','Jumlah','Kumulatif','% Total'].forEach((h,i) => {
+    const x = ws.getRow(T0).getCell(2+i); x.value = h;
+    x.font = F({size:10, bold:true, color:{argb:'FFFFFFFF'}}); x.fill = solid(TEAL);
+    x.alignment = {horizontal:'center', vertical:'middle'}; });
+  ws.getRow(T0).height = 22;
+  for (let h=0; h<8; h++){
+    const r = first + h, row = ws.getRow(r);
+    row.getCell(2).value = labels[h];
+    row.getCell(15).value = wibDate(w.start + h*3600); row.getCell(15).numFmt = 'dd/mm/yyyy hh:mm';
+    row.getCell(3).value = {formula:`COUNTIFS(Data!$B$2:$B$${last},">="&$O${r},Data!$B$2:$B$${last},"<"&($O${r}+1/24))`, result: counts[h]};
+    row.getCell(4).value = {formula:`SUM($C$${first}:C${r})`, result: cum[h]};
+    row.getCell(5).value = {formula:`IF($C$${tot}=0,0,C${r}/$C$${tot})`, result: total ? counts[h]/total : 0};
+    row.getCell(3).numFmt = '#,##0'; row.getCell(4).numFmt = '#,##0'; row.getCell(5).numFmt = '0.0%';
+    for (let c=2;c<=5;c++){ const x = row.getCell(c);
+      x.font = F({size:10}); x.alignment = {horizontal:'center', vertical:'middle'}; x.border = {bottom:thin};
+      if (h%2===1) x.fill = solid('#f4faf8'); }
+    row.height = 20;
+  }
+  const tr = ws.getRow(tot);
+  tr.getCell(2).value = 'TOTAL';
+  tr.getCell(3).value = {formula:`SUM(C${first}:C${lastRow})`, result: total}; tr.getCell(3).numFmt = '#,##0';
+  tr.getCell(5).value = {formula:`SUM(E${first}:E${lastRow})`, result: total ? 1 : 0}; tr.getCell(5).numFmt = '0.0%';
+  for (let c=2;c<=5;c++){ const x = tr.getCell(c);
+    x.font = F({bold:true, color:{argb:ARGB(TEAL_D)}}); x.fill = solid('#cde9e4');
+    x.alignment = {horizontal:'center', vertical:'middle'}; }
+  tr.height = 22;
+
+  // ---- grafik (gambar) ----
+  const hourly = counts.map((c,i)=>({label: shortLbl[i], count: c}));
+  const curIdx = partial ? nHours-1 : -1;
+  const W1=590, H1=300;
+  const barPng = await svgToPng(svgWrap(barInner(hourly, curIdx, W1, H1, 40, partial ? 'Batang kuning = jam berjalan' : ''), W1, H1, 'Jumlah Barang per Jam'), W1, H1, 2);
+  const W2=1010, H2=300;
+  const pts = cum.slice(0, nHours).map((v,i)=>({label: shortLbl[i], value: v}));
+  const linePng = await svgToPng(svgWrap(lineInner(pts, W2, H2, 40, 8), W2, H2, 'Total Barang Terkumpul (Kumulatif)'), W2, H2, 2);
+  const id1 = wb.addImage({base64: barPng, extension:'png'});
+  const id2 = wb.addImage({base64: linePng, extension:'png'});
+  ws.addImage(id1, {tl:{col:6, row:8.3}, ext:{width:W1, height:H1}});
+  ws.getCell('B22').value = 'Akumulasi Selama Shift';
+  ws.getCell('B22').font = F({size:13, bold:true, color:{argb:ARGB(TEAL_D)}});
+  ws.addImage(id2, {tl:{col:1, row:22.2}, ext:{width:W2, height:H2}});
+  ws.getCell('B39').value = `Dibuat dari dashboard ${hms(Date.now()).slice(0,5)} WIB, ${pad(wib(Date.now()).d)} ${BULAN[wib(Date.now()).mo]} ${wib(Date.now()).y}. Data mentah ada di sheet 'Data'.`;
+  ws.getCell('B39').font = F({size:8, italic:true, color:{argb:'FF94A3B8'}});
+
+  const stamp = partial ? `_sampai-${hms(Date.now()).slice(0,5).replace(':','')}` : '';
+  const name = `Sortir_${p0.y}-${pad(p0.mo+1)}-${pad(p0.d)}_Shift${w.shift}${stamp}.xlsx`;
+  const buf = await wb.xlsx.writeBuffer();
+  const url = URL.createObjectURL(new Blob([buf], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+  const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  return {name, total};
+}
+
+function windowFor(dateStr, shift){
+  const [y,m,d] = dateStr.split('-').map(Number);
+  const startMs = Date.UTC(y, m-1, d) + SHIFT_START[shift]*3600e3 - 7*3600e3;
+  return {shift, start:startMs/1000, end:startMs/1000 + 8*3600, startHour:SHIFT_START[shift]};
+}
+
+function dlStatus(msg, bad){ const el = $('dlStatus'); el.textContent = msg; el.style.color = bad ? '#b91c1c' : '#475569'; }
+async function runDownload(btn, getWindowAndTimes){
+  btn.disabled = true; dlStatus('Menyiapkan file Excel...');
+  try{
+    const r = await getWindowAndTimes();
+    if (!r) return;
+    const out = await exportExcel(r.w, r.times);
+    dlStatus(`Selesai: ${out.name} (${fmt(out.total)} barang)`);
+  }catch(e){ dlStatus('Gagal: ' + e.message, true); }
+  finally{ btn.disabled = false; }
+}
+
+function initDownload(){
+  $('btnNow').onclick = () => runDownload($('btnNow'), async () => {
+    if (!win) throw new Error('Data belum dimuat, coba beberapa detik lagi.');
+    const d = await fetchRange(win.start, win.end - 1);          // ambil data terbaru langsung dari Firebase
+    return {w: win, times: Object.values(d).filter(v => v && typeof v.ts === 'number').map(v => v.ts)};
+  });
+  $('btnPick').onclick = () => runDownload($('btnPick'), async () => {
+    const ds = $('pickDate').value;
+    if (!ds) throw new Error('Pilih tanggal dulu.');
+    const w = windowFor(ds, Number($('pickShift').value));
+    if (w.start > Date.now()/1000) throw new Error('Shift itu belum dimulai.');
+    const d = await fetchRange(w.start, w.end - 1);
+    const times = Object.values(d).filter(v => v && typeof v.ts === 'number').map(v => v.ts);
+    if (!times.length){ dlStatus('Tidak ada data pada shift itu.', true); return null; }
+    return {w, times};
+  });
+  const p = wib(Date.now());
+  $('pickDate').value = `${p.y}-${pad(p.mo+1)}-${pad(p.d)}`;
+}
+
 async function start(){
   try{
     CFG = await (await fetch('config.json?t=' + Date.now(), {cache:'no-store'})).json();
@@ -252,6 +542,7 @@ async function start(){
     $('notice').style.display = 'block';
     $('notice').textContent = 'Isi dulu "firebaseUrl" di file config.json dengan alamat Realtime Database Firebase Anda.';
   }
+  initDownload();
   loadReports();
   await tick();
   setInterval(tick, 5000);          // ambil data baru tiap 5 detik
