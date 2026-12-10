@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard Sortir</title>
+<style>
+  :root{
+    --teal:#0f766e; --teal-dark:#134e4a; --teal-light:#e6f4f1; --amber:#f59e0b;
+    --slate:#475569; --muted:#64748b; --bg:#f4f8f7; --card:#ffffff;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Arial,Helvetica,sans-serif;background:var(--bg);color:#1e293b}
+  .wrap{max-width:1100px;margin:0 auto;padding:0 16px 40px}
+  header{background:var(--teal-dark);color:#fff;padding:22px 0 18px}
+  header .wrap{padding-bottom:0}
+  .top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+  h1{margin:0;font-size:24px;letter-spacing:.3px}
+  .sub{color:#b7e4dc;font-size:13px;margin-top:6px}
+  .clock{text-align:right}
+  .clock b{font-size:26px;display:block}
+  .pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;background:rgba(255,255,255,.12);padding:4px 10px;border-radius:999px;margin-top:4px}
+  .dot{width:8px;height:8px;border-radius:50%;background:#94a3b8}
+  .dot.on{background:#4ade80;box-shadow:0 0 0 3px rgba(74,222,128,.25)}
+  .dot.off{background:#f87171}
+  .bar{height:6px;background:rgba(255,255,255,.15);border-radius:4px;margin-top:14px;overflow:hidden}
+  .bar i{display:block;height:100%;background:var(--amber);width:0;transition:width .6s}
+  .notice{display:none;background:#fef3c7;border-left:4px solid var(--amber);padding:12px 14px;margin:16px 0 0;border-radius:6px;font-size:14px;color:#78350f}
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:18px 0}
+  .kpi{background:var(--teal-light);border-top:4px solid var(--teal);border-radius:8px;padding:14px;text-align:center}
+  .kpi:nth-child(2){border-color:var(--amber)} .kpi:nth-child(3){border-color:#0e7490} .kpi:nth-child(4){border-color:var(--slate)}
+  .kpi small{display:block;font-size:11px;font-weight:bold;color:var(--slate);letter-spacing:.5px}
+  .kpi b{display:block;font-size:34px;margin:8px 0 4px;color:var(--teal)}
+  .kpi:nth-child(2) b{color:var(--amber)} .kpi:nth-child(3) b{color:#0e7490} .kpi:nth-child(4) b{color:var(--slate);font-size:26px;margin:14px 0 10px}
+  .kpi span{font-size:12px;color:var(--muted)}
+  .grid{display:grid;grid-template-columns:2fr 1fr;gap:14px}
+  .card{background:var(--card);border-radius:10px;padding:16px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+  .card h2{margin:0 0 12px;font-size:15px;color:var(--teal-dark)}
+  svg text{font-family:Arial,Helvetica,sans-serif}
+  ul.recent{list-style:none;margin:0;padding:0;max-height:260px;overflow:auto}
+  ul.recent li{display:flex;justify-content:space-between;padding:7px 4px;border-bottom:1px solid #eef2f1;font-size:14px}
+  ul.recent li:first-child{background:var(--teal-light);font-weight:bold}
+  .empty{color:var(--muted);font-size:13px;padding:10px 0}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th{background:var(--teal);color:#fff;padding:9px;text-align:center;font-size:13px}
+  td{padding:9px;text-align:center;border-bottom:1px solid #eef2f1}
+  tr:nth-child(even) td{background:#f7fbfa}
+  a.btn{display:inline-block;background:var(--teal);color:#fff;text-decoration:none;padding:6px 14px;border-radius:6px;font-size:13px}
+  a.btn:hover{background:var(--teal-dark)}
+  section{margin-top:14px}
+  .tablewrap{overflow-x:auto}
+  .foot{margin-top:18px;font-size:12px;color:#94a3b8;text-align:center}
+  @media(max-width:760px){.kpis{grid-template-columns:repeat(2,1fr)}.grid{grid-template-columns:1fr}.clock{text-align:left}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="top">
+    <div>
+      <h1 id="judul">DASHBOARD SORTIR</h1>
+      <div class="sub" id="shiftInfo">Memuat...</div>
+    </div>
+    <div class="clock"><b id="clock">--:--:--</b>
+      <span class="pill"><span class="dot" id="dot"></span><span id="conn">Menghubungkan...</span></span>
+    </div>
+  </div>
+  <div class="bar" title="Progres shift"><i id="prog"></i></div>
+</div></header>
+
+<div class="wrap">
+  <div class="notice" id="notice"></div>
+
+  <div class="kpis">
+    <div class="kpi"><small>TOTAL BARANG</small><b id="total">0</b><span>selama shift berjalan</span></div>
+    <div class="kpi"><small>RATA-RATA PER JAM</small><b id="rate">0</b><span>barang / jam</span></div>
+    <div class="kpi"><small>JAM INI</small><b id="thisHour">0</b><span id="thisHourLabel">barang</span></div>
+    <div class="kpi"><small>BARANG TERAKHIR</small><b id="lastSeen">-</b><span>yang lalu</span></div>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h2>Jumlah Barang per Jam</h2>
+      <svg id="chart" viewBox="0 0 640 280" width="100%"></svg>
+    </div>
+    <div class="card">
+      <h2>10 Barang Terakhir</h2>
+      <ul class="recent" id="recent"><li class="empty">Belum ada data</li></ul>
+    </div>
+  </div>
+
+  <section class="card">
+    <h2>Laporan Excel per Shift</h2>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Tanggal</th><th>Shift</th><th>Jam</th><th>Jumlah</th><th>Unduh</th></tr></thead>
+        <tbody id="reports"><tr><td colspan="5" class="empty">Memuat...</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+  <div class="foot">Data dari Firebase, diperbarui otomatis. Laporan Excel dibuat otomatis tiap pergantian shift.</div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const fmt = n => Number(n).toLocaleString('id-ID');
+const pad = n => String(n).padStart(2, '0');
+const BULAN = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+const HARI = ['Min','Sen','Sel','Rab','Kam','Jum','Sab'];
+const SHIFT_START = {1: 7, 2: 15, 3: 23};
+
+let CFG = null, BASE = '';
+let win = null;                 // shift berjalan
+let items = new Map();          // pushId -> ts (detik)
+let lastTs = 0, lastFull = 0, online = false;
+
+// ---------- waktu (selalu WIB, apa pun zona waktu perangkat) ----------
+function wib(ms){ const d = new Date(ms + 7*3600e3);
+  return {y:d.getUTCFullYear(), mo:d.getUTCMonth(), d:d.getUTCDate(), dow:d.getUTCDay(),
+          h:d.getUTCHours(), mi:d.getUTCMinutes(), s:d.getUTCSeconds()}; }
+function hms(ms){ const p = wib(ms); return `${pad(p.h)}:${pad(p.mi)}:${pad(p.s)}`; }
+
+function currentWindow(ms){
+  const p = wib(ms);
+  const s = p.h >= 7 && p.h < 15 ? 1 : (p.h >= 15 && p.h < 23 ? 2 : 3);
+  let day = Date.UTC(p.y, p.mo, p.d);
+  if (s === 3 && p.h < 7) day -= 86400e3;
+  const startMs = day + SHIFT_START[s]*3600e3 - 7*3600e3;
+  return {shift:s, start:startMs/1000, end:startMs/1000 + 8*3600, startHour:SHIFT_START[s]};
+}
+
+// ---------- Firebase ----------
+async function fetchRange(from, to){
+  const q = `orderBy=${encodeURIComponent('"ts"')}&startAt=${from}&endAt=${to}`;
+  const r = await fetch(`${BASE}/sortir/logs.json?${q}`, {cache:'no-store'});
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return (await r.json()) || {};
+}
+function absorb(data){
+  for (const [k, v] of Object.entries(data)){
+    if (v && typeof v.ts === 'number'){ items.set(k, v.ts); if (v.ts > lastTs) lastTs = v.ts; }
+  }
+}
+async function fullLoad(){
+  const d = await fetchRange(win.start, win.end - 1);
+  items = new Map(); lastTs = win.start; absorb(d); lastFull = Date.now();
+}
+async function incLoad(){ absorb(await fetchRange(lastTs, win.end - 1)); }
+
+async function tick(){
+  const now = Date.now(), w = currentWindow(now);
+  try{
+    if (!win || w.start !== win.start){ win = w; await fullLoad(); }
+    else if (now - lastFull > 60000) await fullLoad();   // jaga-jaga data susulan dari ESP32
+    else await incLoad();
+    online = true;
+  }catch(e){ online = false; }
+  render();
+}
+
+// ---------- tampilan ----------
+function ago(sec){
+  if (sec === null) return '-';
+  if (sec < 60) return sec + ' dtk';
+  if (sec < 3600) return Math.floor(sec/60) + ' mnt';
+  return Math.floor(sec/3600) + ' jam';
+}
+
+function drawChart(hourly, curIdx){
+  const W=640,H=280,L=44,R=14,T=14,B=44;
+  const max = Math.max(5, ...hourly.map(h=>h.count));
+  const step = Math.pow(10, Math.floor(Math.log10(max)));
+  const top = Math.ceil(max/step)*step;
+  const iw=W-L-R, ih=H-T-B, bw=iw/hourly.length;
+  let s='';
+  for(let i=0;i<=4;i++){
+    const v=top*i/4, y=T+ih-ih*i/4;
+    s+=`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="#e2e8f0"/>`+
+       `<text x="${L-8}" y="${y+4}" font-size="11" text-anchor="end" fill="#64748b">${Math.round(v)}</text>`;
+  }
+  hourly.forEach((h,i)=>{
+    const bh = ih*h.count/top, x=L+i*bw+bw*0.18, w=bw*0.64, y=T+ih-bh;
+    const color = i===curIdx ? '#f59e0b' : '#0f766e';
+    s+=`<rect x="${x}" y="${y}" width="${w}" height="${bh}" rx="3" fill="${color}"/>`;
+    if(h.count>0) s+=`<text x="${x+w/2}" y="${y-5}" font-size="12" text-anchor="middle" fill="#334155">${h.count}</text>`;
+    s+=`<text x="${x+w/2}" y="${H-24}" font-size="11" text-anchor="middle" fill="#64748b">${h.label}</text>`;
+  });
+  s+=`<text x="${L}" y="${H-6}" font-size="10" fill="#94a3b8">Batang kuning = jam berjalan</text>`;
+  $('chart').innerHTML = s;
+}
+
+function render(){
+  if (!win) return;
+  const now = Date.now(), nowS = now/1000;
+  // jika pergantian shift terjadi saat halaman terbuka, tick berikutnya yang memuat ulang
+  const times = [...items.values()].sort((a,b)=>a-b);
+  const total = times.length;
+  const hourly = Array.from({length:8}, (_, h) => ({label: pad((win.startHour + h) % 24) + ':00', count: 0}));
+  for (const t of times){ const i = Math.floor((t - win.start)/3600); if (i>=0 && i<8) hourly[i].count++; }
+  const elapsedH = Math.max((nowS - win.start)/3600, 0);
+  const cur = Math.min(Math.floor(elapsedH), 7);
+  const rate = elapsedH >= 0.05 ? total/elapsedH : 0;
+  const last = total ? Math.max(0, Math.floor(nowS - times[total-1])) : null;
+
+  const p = wib(win.start*1000);
+  $('shiftInfo').textContent = `Shift ${win.shift}  |  ${HARI[p.dow]}, ${pad(p.d)} ${BULAN[p.mo]} ${p.y}  |  ` +
+    `${pad(win.startHour)}:00 - ${pad((win.startHour+8)%24)}:00 WIB`;
+  $('clock').textContent = hms(now);
+  $('prog').style.width = Math.round(Math.min(elapsedH/8,1)*100) + '%';
+  $('total').textContent = fmt(total);
+  $('rate').textContent = fmt(Math.round(rate*10)/10);
+  $('thisHour').textContent = fmt(hourly[cur].count);
+  $('thisHourLabel').textContent = 'barang (' + hourly[cur].label + ')';
+  $('lastSeen').textContent = ago(last);
+  drawChart(hourly, cur);
+  $('recent').innerHTML = total
+    ? times.slice(-10).reverse().map(t=>`<li><span>Barang terdeteksi</span><span>${hms(t*1000)}</span></li>`).join('')
+    : '<li class="empty">Belum ada data di shift ini</li>';
+  $('dot').className = 'dot ' + (online ? 'on' : 'off');
+  $('conn').textContent = online ? 'Firebase terhubung' : 'Tidak terhubung ke Firebase';
+}
+
+async function loadReports(){
+  try{
+    const r = await fetch('reports/index.json?t=' + Date.now(), {cache:'no-store'});
+    const rows = await r.json();
+    $('reports').innerHTML = rows.length ? rows.map(x=>{
+      const [y,m,d] = x.date.split('-').map(Number);
+      const dow = HARI[new Date(Date.UTC(y,m-1,d)).getUTCDay()];
+      return `<tr><td>${dow}, ${pad(d)} ${BULAN[m-1]} ${y}</td><td>Shift ${x.shift}</td><td>${x.jam}</td>
+              <td><b>${fmt(x.total)}</b></td>
+              <td><a class="btn" href="reports/${encodeURIComponent(x.file)}">Download Excel</a></td></tr>`;
+    }).join('') : '<tr><td colspan="5" class="empty">Laporan pertama muncul otomatis setelah shift selesai</td></tr>';
+  }catch(e){
+    $('reports').innerHTML = '<tr><td colspan="5" class="empty">Belum ada laporan</td></tr>';
+  }
+}
+
+async function start(){
+  try{
+    CFG = await (await fetch('config.json?t=' + Date.now(), {cache:'no-store'})).json();
+  }catch(e){
+    $('notice').style.display='block';
+    $('notice').textContent = 'File config.json tidak ditemukan / rusak.';
+    return;
+  }
+  BASE = (CFG.firebaseUrl || '').replace(/\/+$/, '');
+  const nama = (CFG.namaBarang || 'Barang');
+  const judul = (CFG.judul || 'Dashboard Sortir');
+  document.title = `${judul} ${nama}`;
+  $('judul').textContent = `${judul} ${nama}`.toUpperCase();
+  if (!BASE || BASE.includes('NAMA-PROJECT')){
+    $('notice').style.display = 'block';
+    $('notice').textContent = 'Isi dulu "firebaseUrl" di file config.json dengan alamat Realtime Database Firebase Anda.';
+  }
+  loadReports();
+  await tick();
+  setInterval(tick, 5000);          // ambil data baru tiap 5 detik
+  setInterval(render, 1000);        // jam & "barang terakhir" bergerak tiap detik
+  setInterval(loadReports, 120000);
+}
+start();
+</script>
+</body>
+</html>
