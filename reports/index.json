@@ -1,5 +1,13 @@
 [
  {
+  "file": "Sortir_2026-12-12_Shift1.xlsx",
+  "date": "2026-12-12",
+  "shift": 1,
+  "jam": "07:00 - 15:00",
+  "total": 0,
+  "start": "2026-12-12T07:00"
+ },
+ {
   "file": "Sortir_2026-12-11_Shift3.xlsx",
   "date": "2026-12-11",
   "shift": 3,
